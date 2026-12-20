@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "r5760",
+  "version": "${version}",
+  "name": "R5760",
+  "description": "Keeps walls from covering the screen on wide windows.",
+  "license": "Apache-2.0",
+  "environment": "client",
+  "mixins": [
+    "r5760.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4",
+    "java": ">=25"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "r5760.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "CameraAccessor",
+    "CameraMixin",
+    "FishingHookRendererMixin",
+    "GameRendererAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

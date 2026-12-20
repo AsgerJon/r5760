@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "r5760-gametest",
+  "version": "1.0.0",
+  "name": "R5760 in-game tests",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "r5760.gametest.NearPlaneGameTest"
+    ]
+  },
+  "mixins": [
+    "r5760-gametest.mixins.json"
+  ],
+  "depends": {
+    "r5760": "*",
+    "fabric-client-gametest-api-v1": "*"
+  }
+}

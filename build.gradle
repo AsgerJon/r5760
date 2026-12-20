@@ -1,0 +1,94 @@
+plugins {
+  id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+  archivesName = project.archives_base_name
+}
+
+repositories {
+  mavenCentral()
+  exclusiveContent {
+    forRepository {
+      maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+      }
+    }
+    filter {
+      includeGroup 'maven.modrinth'
+    }
+  }
+}
+
+fabricApi {
+  configureTests {
+    createSourceSet = true
+    modId = 'r5760-gametest'
+    enableGameTests = false
+    enableClientGameTests = true
+    eula = true
+  }
+}
+
+loom {
+  runs {
+    named('clientGameTest') {
+      def backend = project.findProperty('backend') ?: 'vulkan'
+      programArgs '--graphicsBackend', backend.toUpperCase()
+      programArgs '--width', '5760', '--height', '1080'
+      property 'r5760.backend', backend
+      property 'r5760.stages', project.findProperty('stages') ?: ''
+      property 'r5760.windows', project.findProperty('windows')
+        ?: '5760x1080,1920x1080,2560x1080,1080x1920'
+      property 'r5760.sodium', project.hasProperty('sodium').toString()
+    }
+  }
+}
+
+dependencies {
+  minecraft "com.mojang:minecraft:${project.minecraft_version}"
+  implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+  def fabricApiVersion = project.fabric_api_version
+  gametestImplementation \
+    "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+  if (project.hasProperty('sodium')) {
+    gametestRuntimeOnly "maven.modrinth:sodium:${project.sodium_version}"
+  }
+
+  testImplementation platform("org.junit:junit-bom:${project.junit_version}")
+  testImplementation 'org.junit.jupiter:junit-jupiter'
+  testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+  def props = [version: project.version]
+  inputs.properties props
+  filesMatching('fabric.mod.json') {
+    expand props
+  }
+}
+
+tasks.withType(JavaCompile).configureEach {
+  it.options.release = 25
+}
+
+java {
+  withSourcesJar()
+  sourceCompatibility = JavaVersion.VERSION_25
+  targetCompatibility = JavaVersion.VERSION_25
+}
+
+test {
+  useJUnitPlatform()
+}
+
+jar {
+  from('LICENSE') {
+    rename { "${it}_${project.archives_base_name}" }
+  }
+}

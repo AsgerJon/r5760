@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "r5760.gametest.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "CameraFovAccessor",
+    "ClientAvatarStateAccessor",
+    "GameRendererMixin",
+    "LevelExtractorAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
