@@ -26,5 +26,6 @@ replay_pid*
 # Gradle and Loom
 .gradle/
 build/
+__pycache__/
 run/
 !gradle/wrapper/gradle-wrapper.jar

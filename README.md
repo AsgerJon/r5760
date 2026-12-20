@@ -1,4 +1,4 @@
-# r5760
+# r5760 v1.1.0
 Fabric mod that stops the suffocation overlay from covering the screen near walls at ultrawide and triple-screen aspect ratios in Minecraft 26.4
 
 A client-only Fabric mod for Minecraft Java 26.4 and 26.4.1. It stops the
@@ -12,7 +12,8 @@ Gradle has to run on Java 25:
 
     JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./gradlew build
 
-The mod is `build/libs/r5760-1.1.0.jar`.
+The mod is `build/libs/r5760-<version>.jar`. `CONTRIBUTING.md` describes how
+a version is released.
 
 ## How it works
 

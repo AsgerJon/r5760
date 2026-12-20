@@ -1,0 +1,155 @@
+# Major release candidate: the release-candidate workflow of the major
+# level. Publishes the next release candidate of the locked major release
+# (X.Y.Z-rcN) as a GitHub pre-release with the jar of the mod. Manual
+# trigger only, and run from 'main' alone. The release state machine in
+# 'bin/release_tooling/release_state.py' decides every press from
+# 'bin/release_tooling/VERSION': the first release candidate, rc0, closes
+# the dev cycle of its level for good and runs only when
+# 'bin/release_tooling/major-rc.safety' read 'ALLOW' in the commit the
+# button was pressed on, while a later one needs no safety; see the
+# 'safety' job.
+on:
+  workflow_dispatch:
+
+jobs:
+  safety:
+    # The guard. It refuses a press on any branch but 'main' before it
+    # reads or writes anything. On 'main' it decides the press from VERSION
+    # and, for a press that needs one, from the safety of this button, both
+    # as committed in the commit the button was pressed on; locks every
+    # safety back to 'STOP'; pushes the lock; tests the release tooling;
+    # and only then fails or lets the test matrix start. A refused run
+    # therefore still leaves every safety locked in the repository, and an
+    # arming is spent by the press of the button whatever the run does
+    # next.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # push the locked safeties
+    steps:
+      # The default checkout is the commit the button was pressed on, so
+      # the state of VERSION and of the safety at that moment decides.
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Decide and lock
+        run: python bin/release_tooling/safety_check.py major-rc SAFETY_VERDICT
+      - name: Push the lock
+        run: |
+          git config user.name "Asger Jon Vistisen"
+          git config user.email "asgerjon2@gmail.com"
+          git add bin/release_tooling/*.safety
+          git diff --cached --quiet || git commit -m "major-rc: safeties locked, verdict ${SAFETY_VERDICT}"
+          git push origin HEAD:${{ github.ref }}
+      - name: Test the release tooling
+        working-directory: bin/release_tooling
+        run: python -B -m unittest discover -s tests -t .
+      - name: Enforce the verdict
+        run: |
+          echo "$SAFETY_VERDICT_MESSAGE"
+          if [ "$SAFETY_VERDICT" != "ALLOW" ]; then
+            echo "::error::$SAFETY_VERDICT_MESSAGE"
+            exit 1
+          fi
+
+  test:
+    # The unit tests on every supported version of the game. The tests in
+    # the real client need a graphics card and are run by hand; see
+    # CONTRIBUTING.md.
+    needs: safety
+    strategy:
+      matrix:
+        minecraft-version: ['26.4', '26.4.1']
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build and test
+        run: ./gradlew build gametestClasses -Pminecraft_version=${{ matrix.minecraft-version }}
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # push the version changes and cut the release
+    steps:
+      # The branch tip rather than the commit the button was pressed on:
+      # the version commit below has to sit on top of the lock commit the
+      # 'safety' job pushed.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # Compute the version from VERSION and expose it as VERSION_INFO in
+      # the environment for the steps below.
+      - name: Resolve next version
+        run: python bin/release_tooling/version_get.py major-rc VERSION_INFO
+
+      # Write VERSION_INFO into gradle.properties, which names the jar and
+      # the version in its fabric.mod.json, and into the README.md heading.
+      - name: Stamp version into gradle.properties and README
+        run: python bin/release_tooling/version_stamp.py VERSION_INFO
+
+      - name: Build
+        run: ./gradlew build
+
+      # The jar is uploaded to a draft, which is not public and makes no
+      # tag. If this fails, no version is recorded and the workflow can be
+      # run again; a draft left behind is then used again.
+      - name: Draft the release with the jar
+        uses: ncipollo/release-action@v1.21.0
+        with:
+          tag: ${{ env.VERSION_INFO }}
+          name: rc ${{ env.VERSION_INFO }}
+          draft: true
+          prerelease: true
+          allowUpdates: true
+          updateOnlyUnreleased: true
+          generateReleaseNotes: true
+          artifacts: build/libs/r5760-${{ env.VERSION_INFO }}.jar
+          artifactErrorsFailBuild: true
+
+      # Only reached if the upload above succeeded: advance the counters in
+      # VERSION, then commit VERSION + the stamped files.
+      - name: Bump version counters
+        run: python bin/release_tooling/version_bump.py major-rc
+
+      - name: Commit version changes
+        run: |
+          git config user.name "Asger Jon Vistisen"
+          git config user.email "asgerjon2@gmail.com"
+          git add bin/release_tooling/VERSION gradle.properties README.md
+          git commit -m "rc ${{ env.VERSION_INFO }}"
+          git push origin HEAD:${{ github.ref }}
+          echo "RELEASE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      # Publishing the draft makes the tag, on the version commit. If only
+      # this step fails, the version is recorded and the draft is complete:
+      # publish it by hand from the releases page.
+      - name: Publish the release
+        uses: ncipollo/release-action@v1.21.0
+        with:
+          tag: ${{ env.VERSION_INFO }}
+          commit: ${{ env.RELEASE_COMMIT }}
+          draft: false
+          prerelease: true
+          allowUpdates: true
+          updateOnlyUnreleased: true
+          omitNameDuringUpdate: true
+          omitBodyDuringUpdate: true
